@@ -11,7 +11,7 @@ ArrayList<Tower> towers;
 ArrayList<TrenchObj> trenchObjs;
 ArrayList<Boom> booms;
 float[] sX=new float[300], sY=new float[300], sZ=new float[300];
-float surfZ=0.0f, trenchZ=0.0f;
+float surfZ=0.0f, trenchZ=0.0f, camX=0.0f, camY=0.0f;
 final float TW=240.0f, TH=160.0f;
 
 void setup() {
@@ -100,7 +100,7 @@ void drawHUD() {
 void initSpace() {
   ties=new ArrayList<TieFighter>();lasers=new ArrayList<Laser>();
   eLasers=new ArrayList<Laser>();booms=new ArrayList<Boom>();
-  wave=0;initStars();spawnTieWave();
+  wave=0;camX=0.0f;camY=0.0f;initStars();spawnTieWave();
 }
 void spawnTieWave() {
   wave++;
@@ -108,7 +108,7 @@ void spawnTieWave() {
     ties.add(new TieFighter(random(-700.0f,700.0f),random(-350.0f,350.0f),random(1600.0f,3200.0f+wave*300.0f),false));
 }
 void updateSpace() {
-  scrollStars(4.0f);
+  applyFlight(5.0f,0.0f,0.0f);scrollStars(4.0f);
   for (int i=ties.size()-1;i>=0;i--){TieFighter t=ties.get(i);t.update(0.0f);if(t.tz<-60.0f){ties.remove(i);hitShield();}}
   updateLasers();updateBooms();
   if(ties.isEmpty()&&booms.isEmpty()){if(wave>=3){phase=PHASE_SURFACE;beginStar();}else spawnTieWave();}
@@ -121,13 +121,13 @@ void drawSpace() {
 }
 
 void beginStar() {
-  surfZ=0.0f;towers=new ArrayList<Tower>();
+  surfZ=0.0f;camX=0.0f;camY=0.0f;towers=new ArrayList<Tower>();
   lasers=new ArrayList<Laser>();eLasers=new ArrayList<Laser>();booms=new ArrayList<Boom>();
   for(int i=0;i<22;i++) towers.add(new Tower(random(-420.0f,420.0f),600.0f+i*350.0f+random(-80.0f,80.0f)));
   initStars();
 }
 void tickStar() {
-  float spd=6.0f; surfZ+=spd; scrollStars(spd*0.4f);
+  applyFlight(3.5f,0.0f,0.0f);float spd=6.0f; surfZ+=spd; scrollStars(spd*0.4f);
   for(int i=towers.size()-1;i>=0;i--){
     Tower t=towers.get(i); float rz=t.wz-surfZ;
     if(rz<-200.0f){towers.remove(i);continue;}
@@ -145,7 +145,7 @@ void tickStar() {
 void renderStar() {
   drawStars();
   float sy=-120.0f; stroke(C_DIM); strokeWeight(1.0f);
-  for(int xi=-4;xi<=4;xi++){float wx2=xi*120.0f;PVector n=proj(wx2,sy,50.0f),f=proj(wx2,sy,1400.0f);if(n.z>0.0f&&f.z>0.0f)line(n.x,n.y,f.x,f.y);}
+  for(int xi=-4;xi<=4;xi++){float wx2=xi*120.0f-camX;PVector n=proj(wx2,sy-camY,50.0f),f=proj(wx2,sy-camY,1400.0f);if(n.z>0.0f&&f.z>0.0f)line(n.x,n.y,f.x,f.y);}
   float gs=180.0f,so=gs-(surfZ%gs);
   for(int gi=0;gi<12;gi++){float gz=so+gi*gs;if(gz>20.0f&&gz<1400.0f){PVector l=proj(-480.0f,sy,gz),r=proj(480.0f,sy,gz);if(l.z>0.0f&&r.z>0.0f)line(l.x,l.y,r.x,r.y);}}
   for(int i=0;i<towers.size();i++){Tower t=towers.get(i);float rz=t.wz-surfZ;if(!t.dead&&rz>30.0f&&rz<1400.0f)t.draw(rz);}
@@ -155,13 +155,13 @@ void renderStar() {
   text("DEATH STAR SURFACE       TRENCH: "+dist+" km",CX,46);
 }
 void initTrench() {
-  trenchZ=0.0f;ties=new ArrayList<TieFighter>();
+  trenchZ=0.0f;camX=0.0f;camY=0.0f;ties=new ArrayList<TieFighter>();
   lasers=new ArrayList<Laser>();eLasers=new ArrayList<Laser>();booms=new ArrayList<Boom>();
   ties.add(new TieFighter(random(-80.0f,80.0f),random(-20.0f,20.0f),1200.0f,true));
   ties.add(new TieFighter(random(-80.0f,80.0f),random(-20.0f,20.0f),1800.0f,true));
 }
 void tickTrench() {
-  float spd=7.0f; trenchZ+=spd;
+  applyFlight(2.5f,TW/2.0f-25.0f,TH/2.0f-20.0f);float spd=7.0f; trenchZ+=spd;
   for(int i=ties.size()-1;i>=0;i--){
     TieFighter t=ties.get(i);t.update(trenchZ);
     float rz=t.tz-trenchZ;if(rz<-60.0f){ties.remove(i);hitShield();}
@@ -176,19 +176,20 @@ void renderTrench() {
   stroke(C_DIM);strokeWeight(1.0f);
   for(int gi=0;gi<12;gi++){
     float gz=so+gi*ps;if(gz<10.0f||gz>1200.0f)continue;
-    PVector tl=proj(-hw,hh,gz),tr=proj(hw,hh,gz),bl=proj(-hw,-hh,gz),br=proj(hw,-hh,gz);
+    PVector tl=proj(-hw-camX,hh-camY,gz),tr=proj(hw-camX,hh-camY,gz);
+    PVector bl=proj(-hw-camX,-hh-camY,gz),br=proj(hw-camX,-hh-camY,gz);
     if(tl.z>0.0f&&tr.z>0.0f){line(tl.x,tl.y,tr.x,tr.y);line(bl.x,bl.y,br.x,br.y);line(tl.x,tl.y,bl.x,bl.y);line(tr.x,tr.y,br.x,br.y);}
   }
   stroke(C_BLUE);strokeWeight(1.5f);
-  PVector tln=proj(-hw,hh,50.0f),tlf=proj(-hw,hh,1200.0f);
-  PVector trn=proj(hw,hh,50.0f),trf=proj(hw,hh,1200.0f);
-  PVector bln=proj(-hw,-hh,50.0f),blf=proj(-hw,-hh,1200.0f);
-  PVector brn=proj(hw,-hh,50.0f),brf=proj(hw,-hh,1200.0f);
+  PVector tln=proj(-hw-camX,hh-camY,50.0f),tlf=proj(-hw-camX,hh-camY,1200.0f);
+  PVector trn=proj(hw-camX,hh-camY,50.0f),trf=proj(hw-camX,hh-camY,1200.0f);
+  PVector bln=proj(-hw-camX,-hh-camY,50.0f),blf=proj(-hw-camX,-hh-camY,1200.0f);
+  PVector brn=proj(hw-camX,-hh-camY,50.0f),brf=proj(hw-camX,-hh-camY,1200.0f);
   line(tln.x,tln.y,tlf.x,tlf.y);line(trn.x,trn.y,trf.x,trf.y);
   line(bln.x,bln.y,blf.x,blf.y);line(brn.x,brn.y,brf.x,brf.y);
   float exhaustRZ=6000.0f-trenchZ;
   if(exhaustRZ>30.0f&&exhaustRZ<1200.0f){
-    float sc=FOCAL/exhaustRZ,ex=CX,ey=CY-(-hh)*sc,ep=sc*22.0f;
+    float sc=FOCAL/exhaustRZ,ex=CX+(-camX)*sc,ey=CY-(-hh-camY)*sc,ep=sc*22.0f;
     stroke(C_RED);strokeWeight(2.0f);noFill();ellipse(ex,ey,ep,ep);
     stroke(C_YELLOW);strokeWeight(1.0f);ellipse(ex,ey,ep*1.5f,ep*1.5f);
     stroke(C_RED);strokeWeight(1.0f);line(ex-ep,ey,ex+ep,ey);line(ex,ey-ep,ex,ey+ep);
@@ -213,6 +214,20 @@ void renderGameOver() {
   fill(C_RED);textSize(52);textAlign(CENTER);text("GAME  OVER",CX,H/3+20);
   fill(C_CYAN);textSize(14);text("SCORE  "+nf(score,6),CX,H/2);
   if((frameCount/28)%2==0){fill(C_WHITE);textSize(16);text("PRESS SPACE TO TRY AGAIN",CX,H*2/3);}
+}
+
+void applyFlight(float spd, float clampX, float clampY) {
+  float mx=(crossX-CX)/(float)CX, my=(crossY-CY)/(float)CY;
+  float dvx=mx*spd, dvy=-my*spd*0.6f;
+  if(clampX>0.0f){float nx=constrain(camX+dvx,-clampX,clampX);dvx=nx-camX;}
+  if(clampY>0.0f){float ny=constrain(camY+dvy,-clampY,clampY);dvy=ny-camY;}
+  camX+=dvx; camY+=dvy;
+  for(int i=0;i<ties.size();i++){TieFighter t=ties.get(i);t.tx-=dvx;t.ty-=dvy;}
+  for(int i=0;i<lasers.size();i++){Laser l=lasers.get(i);l.lx-=dvx;l.ly-=dvy;}
+  for(int i=0;i<eLasers.size();i++){Laser l=eLasers.get(i);l.lx-=dvx;l.ly-=dvy;}
+  for(int i=0;i<booms.size();i++){Boom b=booms.get(i);b.bx-=dvx;b.by-=dvy;}
+  for(int i=0;i<towers.size();i++){towers.get(i).wx-=dvx;}
+  for(int i=0;i<300;i++){sX[i]-=dvx*0.2f;sY[i]-=dvy*0.2f;}
 }
 
 void updateLasers() {
